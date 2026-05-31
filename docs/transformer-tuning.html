@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我是怎么调这个 transformer 的 · 链路图</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --border:#30363d;
+    --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --green:#3fb950;
+    --amber:#d29922; --red:#f85149; --purple:#bc8cff; --pink:#f778ba;
+    --mono:'SF Mono',ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.7;}
+  .wrap{max-width:1080px;margin:0 auto;padding:48px 24px 90px}
+  header h1{font-size:30px;margin:0 0 10px;letter-spacing:.5px}
+  header p{color:var(--muted);margin:0 0 4px;font-size:15px}
+  .tag{display:inline-block;font-family:var(--mono);font-size:12px;background:var(--panel2);
+    border:1px solid var(--border);border-radius:6px;padding:2px 8px;color:var(--accent);margin-right:6px}
+  section{margin-top:56px}
+  h2{font-size:22px;border-left:4px solid var(--accent);padding-left:12px;margin:0 0 6px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 24px}
+  p{font-size:15px}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:28px;overflow-x:auto}
+  code{font-family:var(--mono);font-size:13px;color:var(--accent);background:var(--panel2);
+    padding:1px 6px;border-radius:5px;border:1px solid var(--border)}
+  pre{background:#0a0d12;border:1px solid var(--border);border-radius:10px;padding:16px 18px;overflow-x:auto;
+    font-family:var(--mono);font-size:13px;line-height:1.6}
+  pre .del{color:var(--red)} pre .add{color:var(--green)} pre .cmt{color:var(--muted)}
+  .box{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 16px;text-align:center}
+  .box .t{font-weight:600;font-size:14px}
+  .box .d{color:var(--muted);font-size:12px;margin-top:3px}
+  .box .d code{font-size:11px}
+
+  /* transformer stack */
+  .stack{display:flex;flex-direction:column;gap:14px;align-items:center}
+  .arrow-v{color:var(--muted);font-size:20px;line-height:1}
+  .block{width:100%;max-width:560px;border:1px solid var(--border);border-radius:12px;background:var(--panel2);
+    padding:16px;position:relative}
+  .block .lbl{position:absolute;top:-11px;left:16px;background:var(--panel);font-size:12px;color:var(--muted);
+    padding:0 8px;border:1px solid var(--border);border-radius:6px}
+  .parts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .part{border-radius:10px;padding:12px;text-align:center}
+  .attn{border:1px solid var(--pink)} .attn .t{color:var(--pink)}
+  .mlp{border:1px solid var(--amber)} .mlp .t{color:var(--amber)}
+  .part .t{font-weight:600;font-size:14px} .part .d{color:var(--muted);font-size:12px;margin-top:4px}
+  .endcap{width:100%;max-width:560px}
+  .embed{border-color:var(--purple)} .embed .t{color:var(--purple)}
+  .head{border-color:var(--green)} .head .t{color:var(--green)}
+  .stackmul{font-size:12px;color:var(--muted);font-family:var(--mono)}
+  .tweaked{box-shadow:0 0 0 2px var(--amber);position:relative}
+  .pulse{position:absolute;right:-9px;top:-9px;background:var(--amber);color:#000;font-size:11px;font-weight:700;
+    border-radius:20px;padding:2px 9px}
+
+  /* loop diagram */
+  .loop{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;align-items:stretch}
+  .loop .box{display:flex;flex-direction:column;justify-content:center}
+  .loop .arrow{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:22px}
+  .b-edit{border-color:var(--purple)} .b-edit .t{color:var(--purple)}
+  .b-train{border-color:var(--accent)} .b-train .t{color:var(--accent)}
+  .b-eval{border-color:var(--amber)} .b-eval .t{color:var(--amber)}
+  .b-dec{border-color:var(--green)} .b-dec .t{color:var(--green)}
+  .loopback{text-align:center;color:var(--muted);font-size:13px;margin-top:16px;
+    border-top:1px dashed var(--border);padding-top:12px}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:20px;font-size:13px;color:var(--muted)}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .dot{width:11px;height:11px;border-radius:3px;display:inline-block}
+
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+  th,td{border:1px solid var(--border);padding:9px 12px;text-align:left}
+  th{background:var(--panel2);color:var(--muted);font-weight:600}
+  td code{font-size:12px}
+  .win{color:var(--green);font-weight:600} .lose{color:var(--red)} .crash{color:var(--muted)}
+  .callout{background:var(--panel2);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;
+    padding:14px 18px;margin-top:18px;font-size:14px;color:var(--text)}
+  .callout b{color:var(--accent)}
+  footer{margin-top:64px;color:var(--muted);font-size:13px;border-top:1px solid var(--border);padding-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>我是怎么调这个 transformer 的</h1>
+  <p><span class="tag">autoresearch-macos</span><span class="tag">play/transformer</span><span class="tag">小白向</span></p>
+  <p>一份给完全新手的链路图说明：transformer 长什么样、我动了它哪一刀、整个"自动调参"循环怎么转。</p>
+</header>
+
+<!-- 0. 两个 AI -->
+<section>
+  <h2>0 · 先分清：这里有"两个 AI"</h2>
+  <p class="sub">最容易懵的一点 —— "模型"这个词同时指了两个完全不同的东西。</p>
+  <div class="panel">
+    <div class="loop" style="grid-template-columns:1fr 40px 1fr">
+      <div class="box embed"><div class="t">AI 甲 · 研究员</div>
+        <div class="d">Claude（大模型）<br>负责：想点子 → 改代码 → 看结果 → 决定留/扔</div></div>
+      <div class="arrow">⟶<br><span style="font-size:11px">训练 / 调教</span></div>
+      <div class="box head"><div class="t">AI 乙 · 被训练的学生</div>
+        <div class="d">一个很小的 GPT（transformer）<br>住在 <code>train.py</code>，每次从零现训 60 秒</div></div>
+    </div>
+    <div class="callout"><b>本文讲的全是 AI 乙</b> —— 那个 1150 万参数的小 transformer。AI 甲（我）只是反复地用不同方法去训练它、再挑出最好的训法。</div>
+  </div>
+</section>
+
+<!-- 1. transformer 解剖 -->
+<section>
+  <h2>1 · transformer 的身体：一种积木叠 4 层</h2>
+  <p class="sub">一个 transformer = 把同一种积木块（Block）叠 N 层。我们这个 <code>DEPTH=4</code>，叠 4 层。每个 Block 里只有两个部件。</p>
+  <div class="panel">
+    <div class="stack">
+      <div class="endcap box embed"><div class="t">① 输入嵌入 Embedding</div><div class="d">把文字变成数字向量　<code>wte</code></div></div>
+      <div class="arrow-v">▼</div>
+      <div class="block">
+        <div class="lbl">Block × 4　<span class="stackmul">（这部分就是 transformer 主体）</span></div>
+        <div class="parts">
+          <div class="part attn"><div class="t">注意力 Attention</div><div class="d">让每个字"回头看"前文，<br>决定该关注哪些字　<code>train.py:65</code></div></div>
+          <div class="part mlp tweaked"><div class="pulse">我调这里</div><div class="t">前馈层 MLP</div><div class="d">把信息"消化 / 思考"一遍，<br>模型存知识的地方　<code>train.py:122</code></div></div>
+        </div>
+      </div>
+      <div class="arrow-v">▼ <span class="stackmul">（同样的 Block 再重复 3 次）</span></div>
+      <div class="endcap box head"><div class="t">② 输出头 lm_head</div><div class="d">吐出"下一个字"是各候选的概率</div></div>
+    </div>
+    <div class="callout">Block 的代码真的就两行（<code>train.py:142-143</code>）：<br>
+      <code>x = x + attn(norm(x))</code>　先注意力：回头看前文<br>
+      <code>x = x + mlp(norm(x))</code>　再前馈：消化思考</div>
+  </div>
+</section>
+
+<!-- 2. 我动的那一刀 -->
+<section>
+  <h2>2 · 我动的那一刀：把"思考层 MLP"加宽一倍</h2>
+  <p class="sub">MLP 内部先把维度放大、过一个非线性、再缩回来。"放大几倍"就是它的宽度旋钮。原本 4 倍，我改成 8 倍。</p>
+  <div class="panel">
+    <pre><span class="cmt"># train.py · class MLP —— 把思考区扩容一倍</span>
+<span class="del">- self.c_fc   = nn.Linear(config.n_embd, 4 * config.n_embd, bias=False)</span>
+<span class="del">- self.c_proj = nn.Linear(4 * config.n_embd, config.n_embd, bias=False)</span>
+<span class="add">+ self.c_fc   = nn.Linear(config.n_embd, 8 * config.n_embd, bias=False)  </span><span class="cmt"># 4→8</span>
+<span class="add">+ self.c_proj = nn.Linear(8 * config.n_embd, config.n_embd, bias=False)  </span><span class="cmt"># 4→8</span></pre>
+    <div class="callout">直觉：<b>思考层更宽 = 每层能容纳更多"念头"，可能更聪明</b>；但参数变多、每一步训练更慢，固定 60 秒内能练的步数变少 —— 又是那个"容量 vs 训练量"的权衡。到底值不值？只能跑一次看 val_bpb。</div>
+  </div>
+</section>
+
+<!-- 3. 链路图 A: transformer 内部数据流 -->
+<section>
+  <h2>3 · 链路图 A：一句话在 transformer 里怎么流动</h2>
+  <p class="sub">从输入文字到"预测下一个字"，数据走的路。橙色那站就是我加宽的地方。</p>
+  <div class="panel">
+    <div class="stack">
+      <div class="endcap box"><div class="t">「今天天气真」</div><div class="d">一段文字</div></div>
+      <div class="arrow-v">▼</div>
+      <div class="endcap box embed"><div class="t">Embedding 嵌入</div><div class="d">文字 → 一串数字向量</div></div>
+      <div class="arrow-v">▼　<span class="stackmul">下面 4 层循环</span></div>
+      <div class="block"><div class="lbl">每层 Block</div>
+        <div class="stack" style="gap:10px">
+          <div class="endcap part attn"><div class="t">Attention · 回头看前文</div><div class="d">"真"这个字，该多关注"天气"还是"今天"？</div></div>
+          <div class="arrow-v">▼</div>
+          <div class="endcap part mlp tweaked"><div class="pulse">8×</div><div class="t">MLP · 消化思考</div><div class="d">把看到的信息加工一遍（我把这里加宽了）</div></div>
+        </div>
+      </div>
+      <div class="arrow-v">▼　<span class="stackmul">× 4 层后</span></div>
+      <div class="endcap box head"><div class="t">lm_head · 出概率</div><div class="d">好 70% ｜ 热 15% ｜ 冷 10% ｜ 香蕉 0.001% …</div></div>
+      <div class="arrow-v">▼</div>
+      <div class="endcap box"><div class="t">预测：「好」</div><div class="d">挑概率最高的字</div></div>
+    </div>
+    <div class="callout"><b>语言模型的本质就这么朴素</b>：给一段话，预测下一个字。会聊天会写代码的大模型，只是把这件事做到了极致。</div>
+  </div>
+</section>
+
+<!-- 4. 链路图 B: autoresearch 调参循环 -->
+<section>
+  <h2>4 · 链路图 B：我"自动调参"的循环</h2>
+  <p class="sub">改一刀 transformer，不是改完就完事 —— 要训练、要打分、要和上一个最好成绩比，好就留、不好就退回。这一圈就是 autoresearch 的核心。</p>
+  <div class="panel">
+    <div class="loop">
+      <div class="box b-edit"><div class="t">① 改 train.py</div><div class="d">MLP 4×→8×</div></div>
+      <div class="arrow">⟶</div>
+      <div class="box b-train"><div class="t">② 训练 60 秒</div><div class="d"><code>uv run train.py</code></div></div>
+      <div class="arrow">⟶</div>
+      <div class="box b-eval"><div class="t">③ 打分 val_bpb</div><div class="d">越低越好</div></div>
+    </div>
+    <div style="text-align:center;color:var(--muted);margin:14px 0;font-size:20px">⟱</div>
+    <div class="loop" style="grid-template-columns:1fr 40px 1fr">
+      <div class="box b-dec"><div class="t">④ 比上一个最好成绩</div><div class="d">低了？→ <span class="win">keep</span>，分支前进<br>没低？→ <span class="lose">discard</span>，<code>git reset</code> 退回</div></div>
+      <div class="arrow">⟲</div>
+      <div class="box b-edit"><div class="t">⑤ 下一个点子</div><div class="d">换个旋钮，重来</div></div>
+    </div>
+    <div class="loopback">↺ 这一圈不停地转，过一晚上能转上百圈 —— 失败的全被 reset 抹掉，分支只沿着"有效的改动"往上长</div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--purple)"></i>改代码</span>
+      <span><i class="dot" style="background:var(--accent)"></i>训练</span>
+      <span><i class="dot" style="background:var(--amber)"></i>打分</span>
+      <span><i class="dot" style="background:var(--green)"></i>决策</span>
+    </div>
+  </div>
+</section>
+
+<!-- 5. 结果 -->
+<section>
+  <h2>5 · 这一刀的真实结果</h2>
+  <p class="sub">同一台 Mac、同样 60 秒 speed-mode 预算下，加宽 MLP 前后对比。</p>
+  <div class="panel">
+    <table>
+      <tr><th>实验</th><th>改了什么</th><th>参数量</th><th>训练步数</th><th>val_bpb</th><th>结论</th></tr>
+      <tr><td>baseline</td><td>原样不动</td><td>11.5M</td><td>60</td><td><code>1.8755</code></td><td>参照线</td></tr>
+      <tr><td>加宽 MLP</td><td><code>4× → 8×</code></td><td>13.6M</td><td>56</td><td><code>1.8721</code></td><td class="win">小赢 ✅ −0.0034</td></tr>
+    </table>
+    <div class="callout"><b>读懂这张表</b>：加宽思考层后，虽然 60 秒内只练了 56 步（比之前少 4 步），但每一步的"脑子"更强，最终 val_bpb 还是低了一点点 —— <b>这次"加宽 &gt; 变慢"，所以值得 keep</b>。换个旋钮（比如之前试 depth 4→6）就反过来，"变慢 &gt; 变强"，于是 discard。<b>到底哪个赢，事先猜没用，跑一次才知道 —— 这正是为什么要让 AI 自动跑成百上千次。</b></div>
+  </div>
+</section>
+
+<footer>
+  生成于 autoresearch-macos · play/transformer 分支 ｜ speed-mode 为教学压缩预算（真实跑为 300 秒）｜ 指标 val_bpb = 验证集每字节比特数，越低越好。
+</footer>
+</div>
+</body>
+</html>
