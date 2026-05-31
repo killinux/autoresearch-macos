@@ -39,8 +39,14 @@ verify_macos_env()
 # ---------------------------------------------------------------------------
 
 MAX_SEQ_LEN = 2048       # context length
-TIME_BUDGET = 300        # training time budget in seconds (5 minutes)
-EVAL_TOKENS = 40 * 524288  # number of tokens for val eval
+# === DEMO SPEED MODE (demo/mechanism branch only) ===
+# Real autoresearch uses TIME_BUDGET=300s + EVAL_TOKENS=40*524288 (~21M).
+# Compressed here purely so a full edit->train->measure->keep/discard loop is
+# watchable live (~80s/run instead of ~7min). All experiments share the same
+# compressed budget, so they remain internally comparable. Absolute val_bpb is
+# higher/noisier than the real 1.38 baseline — only the RELATIVE ranking matters.
+TIME_BUDGET = 60         # was 300
+EVAL_TOKENS = 8 * 524288 # was 40*524288
 
 # ---------------------------------------------------------------------------
 # Configuration
